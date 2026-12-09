@@ -99,6 +99,15 @@ func (p *Process) CmdlineSliceWithContext(ctx context.Context) ([]string, error)
 }
 
 func (p *Process) createTimeWithContext(ctx context.Context) (int64, error) {
+	// The start time is in the psinfo file of the process, in one read with the resolution of
+	// a millisecond. The elapsed time of ps is whole seconds and is read at another moment than
+	// the clock it is taken from, so two readings of the same process differ by a second
+	// whenever a second boundary falls between them (about 5% of the readings).
+	if b, err := os.ReadFile(common.HostProcWithContext(ctx, strconv.Itoa(int(p.Pid)), "psinfo")); err == nil {
+		if ms, ok := psinfoStartMillis(b); ok {
+			return ms, nil
+		}
+	}
 	v, err := p.getPsField(ctx, "etime")
 	if err != nil {
 		return 0, err
